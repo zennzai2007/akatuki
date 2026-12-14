@@ -32,9 +32,99 @@
       <div class="actions">
         <button type="submit" class="block-button">ログイン</button>
         <button type="button" class="linkish" data-go="#/signup">初めて利用する方はこちら</button>
+        <button type="button" class="linkish" data-go="#/reset">パスワードを忘れた方</button>
       </div>
     </form>
     <p class="note" id="login-note" hidden></p>
+  </main>
+
+  <!-- パスワードの再設定（メールを送る） -->
+  <main class="view" id="view-reset" hidden>
+    <div class="screen-head">
+      <button type="button" class="back" data-back aria-label="戻る">←</button>
+      <h2>パスワードの再設定</h2>
+    </div>
+
+    <p class="empty">登録したメールアドレスに、再設定用のリンクを送ります。</p>
+
+    <form id="reset-form" novalidate>
+      <div class="field">
+        <label for="reset-email">メールアドレス</label>
+        <input type="email" id="reset-email" autocomplete="email" inputmode="email">
+        <p class="error" id="reset-email-error" role="alert"></p>
+      </div>
+
+      <div class="actions">
+        <button type="submit" class="block-button">リンクを送る</button>
+      </div>
+    </form>
+  </main>
+
+  <!-- 新しいパスワードの入力（再設定リンクから戻ったとき） -->
+  <main class="view" id="view-password" hidden>
+    <div class="screen-head">
+      <h2>新しいパスワード</h2>
+    </div>
+
+    <form id="password-form" novalidate>
+      <div class="field">
+        <label for="password-new">新しいパスワード</label>
+        <input type="password" id="password-new" autocomplete="new-password" aria-describedby="password-hint">
+        <p class="hint" id="password-hint">8文字以上で入力してください</p>
+        <p class="error" id="password-new-error" role="alert"></p>
+      </div>
+
+      <div class="field">
+        <label for="password-confirm">新しいパスワード（確認）</label>
+        <input type="password" id="password-confirm" autocomplete="new-password">
+        <p class="error" id="password-confirm-error" role="alert"></p>
+      </div>
+
+      <div class="actions">
+        <button type="submit" class="block-button">保存する</button>
+      </div>
+    </form>
+  </main>
+
+  <!-- アカウント -->
+  <main class="view" id="view-account" hidden>
+    <div class="screen-head">
+      <button type="button" class="back" data-back aria-label="戻る">←</button>
+      <h2>アカウント</h2>
+    </div>
+
+    <h3 class="section-title">メールアドレスの変更</h3>
+    <p class="empty" id="account-email-current"></p>
+    <form id="account-email-form" novalidate>
+      <div class="field">
+        <label for="account-email">新しいメールアドレス</label>
+        <input type="email" id="account-email" autocomplete="email" inputmode="email">
+        <p class="hint">新しいアドレスに確認メールが届きます。リンクを開くまで変更されません。</p>
+        <p class="error" id="account-email-error" role="alert"></p>
+      </div>
+      <div class="actions">
+        <button type="submit" class="block-button">変更する</button>
+      </div>
+    </form>
+
+    <h3 class="section-title">パスワードの変更</h3>
+    <form id="account-password-form" novalidate>
+      <div class="field">
+        <label for="account-password">新しいパスワード</label>
+        <input type="password" id="account-password" autocomplete="new-password" aria-describedby="account-password-hint">
+        <p class="hint" id="account-password-hint">8文字以上で入力してください</p>
+        <p class="error" id="account-password-error" role="alert"></p>
+      </div>
+      <div class="actions">
+        <button type="submit" class="block-button">変更する</button>
+      </div>
+    </form>
+
+    <h3 class="section-title">退会</h3>
+    <p class="empty">出品・申し込み・メッセージ・評価がすべて消えます。元に戻せません。</p>
+    <div class="actions">
+      <button type="button" class="block-button" id="account-delete">退会する</button>
+    </div>
   </main>
 
   <!-- 新規登録 -->
@@ -453,6 +543,7 @@
     <div class="menu" id="mypage-menu">
       <button type="button" class="menu-item" data-go="#/transactions">取引<span class="badge" id="badge-transactions"></span></button>
       <button type="button" class="menu-item" data-go="#/listings">出品中の商品<span class="badge" id="badge-listings"></span></button>
+      <button type="button" class="menu-item" data-go="#/account">アカウント</button>
       <button type="button" class="menu-item" id="mypage-logout">ログアウト</button>
     </div>
   </main>

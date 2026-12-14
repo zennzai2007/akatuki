@@ -776,6 +776,188 @@
   })();
 
   /* ------------------------------------------------------------------
+     パスワードの再設定 / アカウント
+  ------------------------------------------------------------------ */
+  function checkPassword(input, errorId, confirmInput, confirmErrorId) {
+    var ok = input.value.length >= 8
+      ? setError(input, $(errorId), "")
+      : setError(input, $(errorId), "パスワードは8文字以上で入力してください");
+    if (confirmInput) {
+      var okConfirm = confirmInput.value === input.value
+        ? setError(confirmInput, $(confirmErrorId), "")
+        : setError(confirmInput, $(confirmErrorId), "パスワードが一致しません");
+      ok = ok && okConfirm;
+    }
+    return ok;
+  }
+
+  async function savePassword(value) {
+    try {
+      var result = await sb.auth.updateUser({ password: value });
+      return !result.error;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  // 再設定リンクを送る（ログイン前の画面）。
+  (function reset() {
+    var form = $("reset-form");
+    var email = $("reset-email");
+
+    form.addEventListener("submit", async function (event) {
+      event.preventDefault();
+      var address = email.value.trim();
+      var ok = address
+        ? (EMAIL_PATTERN.test(address)
+          ? setError(email, $("reset-email-error"), "")
+          : setError(email, $("reset-email-error"), "メールアドレスの形式が正しくありません"))
+        : setError(email, $("reset-email-error"), "メールアドレスを入力してください");
+      if (!ok) return;
+
+      var button = form.querySelector('[type="submit"]');
+      button.disabled = true;
+      try {
+        await sb.auth.resetPasswordForEmail(address, {
+          redirectTo: window.location.origin + window.location.pathname
+        });
+      } catch (error) {
+        /* 登録の有無を知られないよう、失敗しても同じ案内を出す */
+      }
+      button.disabled = false;
+      email.value = "";
+      // 登録済みかどうかが分からないようにする。
+      showLoginNote("登録されていれば、再設定用のメールが届きます");
+      go("#/login");
+    });
+  })();
+
+  // 再設定リンクから戻ったあとの入力画面。
+  (function password() {
+    var form = $("password-form");
+    var input = $("password-new");
+    var confirmInput = $("password-confirm");
+
+    form.addEventListener("submit", async function (event) {
+      event.preventDefault();
+      if (!checkPassword(input, "password-new-error", confirmInput, "password-confirm-error")) return;
+
+      var button = form.querySelector('[type="submit"]');
+      button.disabled = true;
+      var saved = await savePassword(input.value);
+      button.disabled = false;
+      if (!saved) {
+        setError(input, $("password-new-error"), "変更できませんでした。もう一度お試しください");
+        return;
+      }
+      input.value = "";
+      confirmInput.value = "";
+      toast("パスワードを変更しました");
+      go("#/home");
+    });
+  })();
+
+  var account = (function () {
+    var emailForm = $("account-email-form");
+    var newEmail = $("account-email");
+    var passwordForm = $("account-password-form");
+    var newPassword = $("account-password");
+
+    emailForm.addEventListener("submit", async function (event) {
+      event.preventDefault();
+      var address = newEmail.value.trim();
+      var ok = address
+        ? (EMAIL_PATTERN.test(address)
+          ? setError(newEmail, $("account-email-error"), "")
+          : setError(newEmail, $("account-email-error"), "メールアドレスの形式が正しくありません"))
+        : setError(newEmail, $("account-email-error"), "メールアドレスを入力してください");
+      if (!ok) return;
+
+      var button = emailForm.querySelector('[type="submit"]');
+      button.disabled = true;
+      var result;
+      try {
+        result = await sb.auth.updateUser({ email: address }, {
+          emailRedirectTo: window.location.origin + window.location.pathname
+        });
+      } catch (error) {
+        result = { error: error };
+      }
+      button.disabled = false;
+
+      if (result.error) {
+        setError(newEmail, $("account-email-error"), "変更できませんでした。別のメールアドレスをお試しください");
+        return;
+      }
+      newEmail.value = "";
+      toast("確認メールを送りました。新しいアドレスのリンクを開いてください");
+    });
+
+    passwordForm.addEventListener("submit", async function (event) {
+      event.preventDefault();
+      if (!checkPassword(newPassword, "account-password-error")) return;
+
+      var button = passwordForm.querySelector('[type="submit"]');
+      button.disabled = true;
+      var saved = await savePassword(newPassword.value);
+      button.disabled = false;
+      if (!saved) {
+        setError(newPassword, $("account-password-error"), "変更できませんでした。もう一度お試しください");
+        return;
+      }
+      newPassword.value = "";
+      toast("パスワードを変更しました");
+    });
+
+    $("account-delete").addEventListener("click", async function (event) {
+      if (!window.confirm("退会すると、出品・申し込み・メッセージ・評価がすべて消えます。元に戻せません。退会しますか？")) return;
+
+      var button = event.currentTarget;
+      button.disabled = true;
+
+      // 退会前に、自分の写真を Storage から消しておく（行が消えると URL が分からなくなるため）。
+      var photos = myListings().map(function (item) { return item.photo_url; });
+      photos.push(store.profile().photo_url);
+      for (var i = 0; i < photos.length; i++) {
+        await removePhoto(photos[i]);
+      }
+
+      var result;
+      try {
+        result = await sb.rpc("delete_me");
+      } catch (error) {
+        result = { error: error };
+      }
+      if (result.error) {
+        button.disabled = false;
+        toast("退会できませんでした。もう一度お試しください");
+        return;
+      }
+
+      await sb.auth.signOut({ scope: "local" });
+      button.disabled = false;
+      toast("退会しました。ご利用ありがとうございました");
+      if (cache.me) leave();
+    });
+
+    async function render() {
+      $("account-email-current").textContent = "読み込み中…";
+      newEmail.value = "";
+      newPassword.value = "";
+      each($("view-account").querySelectorAll(".error"), function (box) { box.textContent = ""; });
+      try {
+        var result = await sb.auth.getUser();
+        var address = result.data && result.data.user && result.data.user.email;
+        $("account-email-current").textContent = address ? "今のアドレス: " + address : "";
+      } catch (error) {
+        $("account-email-current").textContent = "";
+      }
+    }
+
+    return { render: render };
+  })();
+
+  /* ------------------------------------------------------------------
      ホーム
   ------------------------------------------------------------------ */
   var home = (function () {
@@ -1955,6 +2137,9 @@
   var ROUTES = {
     "#/login": { view: "view-login", tabs: false, auth: false },
     "#/signup": { view: "view-signup", tabs: false, auth: false, render: function () { auth.setInvite(""); } },
+    "#/reset": { view: "view-reset", tabs: false, auth: false },
+    "#/password": { view: "view-password", tabs: false },
+    "#/account": { view: "view-account", tabs: true, tab: "#/mypage", render: function () { account.render(); } },
     // ログイン前でも、出品を見て回るところまでは開ける。
     "#/home": { view: "view-home", tabs: true, tab: "#/home", auth: "any", render: function () { home.render(); } },
     "#/search": { view: "view-search", tabs: true, tab: "#/search", auth: "any", render: function () { search.render(); } },
@@ -2049,7 +2234,9 @@
     var fromQuery = new URLSearchParams(window.location.search);
     return {
       present: fromHash.has("access_token") || fromHash.has("error") || fromQuery.has("code") || fromQuery.has("error"),
-      error: fromHash.get("error_code") || fromHash.get("error") || fromQuery.get("error_code") || fromQuery.get("error")
+      error: fromHash.get("error_code") || fromHash.get("error") || fromQuery.get("error_code") || fromQuery.get("error"),
+      // パスワード再設定のリンクから戻ったときは、新しいパスワードの入力へ進む。
+      recovery: fromHash.get("type") === "recovery" || fromQuery.get("type") === "recovery"
     };
   }
 
@@ -2080,7 +2267,8 @@
     });
 
     window.addEventListener("hashchange", route);
-    if (callback.present) go(cache.me ? "#/home" : "#/login");
+    if (callback.present && cache.me && callback.recovery) go("#/password");
+    else if (callback.present) go(cache.me ? "#/home" : "#/login");
     else route();
   }
 
