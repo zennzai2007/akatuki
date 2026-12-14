@@ -59,8 +59,9 @@ create unique index one_rating_per_application on ratings (application_id);
 -- 通報。運営者がダッシュボードで確認する。通報時点の出品内容とやりとりのコピーも残す。
 create table reports (
   id uuid primary key default gen_random_uuid(),
-  reporter_id uuid not null references profiles(id) on delete cascade,
-  reported_id uuid not null references profiles(id) on delete cascade,
+  -- 退会しても通報の記録は残す（相手が消えても内容を確認できるように）
+  reporter_id uuid references profiles(id) on delete set null,
+  reported_id uuid references profiles(id) on delete set null,
   listing_id uuid references listings(id) on delete set null,
   -- 取引についての通報。この取引ではメッセージを送れなくなる。
   application_id uuid references applications(id) on delete set null,
@@ -81,6 +82,15 @@ create index on ratings (rated_id);
 create unique index one_active_application
   on applications (listing_id, applicant_id)
   where status in ('申込中', '取引中');
+
+-- ========== 退会（自分のアカウントを消す。profiles から下は cascade で消える） ==========
+create or replace function public.delete_me() returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  delete from auth.users where id = (select auth.uid());
+end $$;
+revoke execute on function public.delete_me() from public, anon;
+grant execute on function public.delete_me() to authenticated;
 
 -- ========== 禁止物らしい言葉に印を付ける（docs/app.js の FLAG_WORDS と同じ言葉） ==========
 create or replace function public.flag_listing() returns trigger
